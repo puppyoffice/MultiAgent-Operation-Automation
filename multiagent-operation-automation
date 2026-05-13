@@ -1,0 +1,239 @@
+import time
+import json
+import datetime
+from typing import List, Dict, Any
+from dataclasses import dataclass
+from threading import Lock
+
+# ====================== 1. 基础数据结构定义 ======================
+@dataclass
+class Task:
+    """任务对象：统一所有Agent的任务格式"""
+    task_id: str
+    task_type: str
+    content: str
+    priority: int = 1
+    status: str = "pending"  # pending / running / success / failed
+    result: Any = None
+    create_time: str = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+@dataclass
+class Agent:
+    """智能体基类：所有运营Agent继承此类"""
+    agent_id: str
+    agent_name: str
+    agent_type: str
+    lock: Lock = Lock()
+
+    def execute(self, task: Task) -> Task:
+        """执行任务（子类必须实现）"""
+        raise NotImplementedError("Agent必须实现execute方法")
+
+# ====================== 2. 业务智能体（运营自动化核心） ======================
+class DataCollectAgent(Agent):
+    """数据采集Agent：自动抓取运营数据"""
+    def execute(self, task: Task) -> Task:
+        with self.lock:
+            try:
+                task.status = "running"
+                print(f"📊 采集Agent [{self.agent_name}] 正在执行：{task.content}")
+                
+                # 模拟自动化采集逻辑
+                time.sleep(0.8)
+                task.result = {
+                    "user_count": 12580,
+                    "order_count": 3420,
+                    "sales_amount": 156890.50,
+                    "collect_time": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                }
+                task.status = "success"
+                return task
+            except Exception as e:
+                task.status = "failed"
+                task.result = f"错误：{str(e)}"
+                return task
+
+class DataAnalyzeAgent(Agent):
+    """数据分析Agent：自动计算指标、生成洞察"""
+    def execute(self, task: Task) -> Task:
+        with self.lock:
+            try:
+                task.status = "running"
+                print(f"📈 分析Agent [{self.agent_name}] 正在执行：{task.content}")
+                
+                time.sleep(0.8)
+                raw_data = task.content
+                sales = raw_data.get("sales_amount", 0)
+                orders = raw_data.get("order_count", 0)
+                task.result = {
+                    "avg_order_price": round(sales / orders, 2) if orders != 0 else 0,
+                    "conclusion": "今日销售额稳定，订单量小幅上涨，运营状态健康"
+                }
+                task.status = "success"
+                return task
+            except Exception as e:
+                task.status = "failed"
+                task.result = f"错误：{str(e)}"
+                return task
+
+class ReportGenerateAgent(Agent):
+    """报告生成Agent：自动输出运营日报/周报"""
+    def execute(self, task: Task) -> Task:
+        with self.lock:
+            try:
+                task.status = "running"
+                print(f"📄 报告Agent [{self.agent_name}] 正在执行：{task.content}")
+                
+                time.sleep(0.8)
+                report = f"""
+【自动运营报告】{datetime.date.today()}
+--------------------------------
+用户总数：{task.content['user_count']}
+订单总数：{task.content['order_count']}
+销售额：{task.content['sales_amount']} 元
+客单价：{task.result['avg_order_price'] if 'avg_order_price' in task.result else '计算中'}
+运营结论：{task.result['conclusion']}
+--------------------------------
+报告已自动生成完成！
+                """
+                task.result = report
+                task.status = "success"
+                return task
+            except Exception as e:
+                task.status = "failed"
+                task.result = f"错误：{str(e)}"
+                return task
+
+class AlertMonitorAgent(Agent):
+    """异常监控Agent：自动预警运营风险"""
+    def execute(self, task: Task) -> Task:
+        with self.lock:
+            try:
+                task.status = "running"
+                print(f"🚨 监控Agent [{self.agent_name}] 正在执行：{task.content}")
+                
+                time.sleep(0.5)
+                sales = task.content.get("sales_amount", 0)
+                if sales < 100000:
+                    task.result = "⚠️  警告：销售额低于安全阈值！"
+                else:
+                    task.result = "✅ 运营指标正常，无异常"
+                task.status = "success"
+                return task
+            except Exception as e:
+                task.status = "failed"
+                task.result = f"错误：{str(e)}"
+                return task
+
+# ====================== 3. 协同调度中枢（核心引擎） ======================
+class MultiAgentCoordinator:
+    """多Agent协同调度器：统一分配任务、管理执行流程"""
+    def __init__(self):
+        self.agents: List[Agent] = []
+        self.task_queue: List[Task] = []
+        self.task_history: List[Task] = []
+
+    def register_agent(self, agent: Agent):
+        """注册智能体"""
+        self.agents.append(agent)
+        print(f"✅ 已注册Agent：{agent.agent_name} | 类型：{agent.agent_type}")
+
+    def add_task(self, task: Task):
+        """添加任务到队列"""
+        self.task_queue.append(task)
+        print(f"📥 新任务已加入队列：{task.task_id} | {task.content}")
+
+    def get_agent_by_type(self, agent_type: str) -> Agent:
+        """按类型匹配执行Agent"""
+        for agent in self.agents:
+            if agent.agent_type == agent_type:
+                return agent
+        raise Exception(f"未找到类型为 {agent_type} 的Agent")
+
+    def run_auto_workflow(self):
+        """启动自动化运营工作流（核心）"""
+        print("\n" + "="*60)
+        print("🚀 多Agent协同运营自动化系统 启动成功")
+        print("="*60 + "\n")
+        time.sleep(1)
+
+        # 步骤1：采集数据
+        collect_agent = self.get_agent_by_type("data_collect")
+        task1 = self.task_queue.pop(0)
+        task1 = collect_agent.execute(task1)
+        self.task_history.append(task1)
+
+        # 步骤2：数据分析
+        analyze_agent = self.get_agent_by_type("data_analyze")
+        task2 = Task(
+            task_id="T2",
+            task_type="data_analyze",
+            content=task1.result
+        )
+        task2 = analyze_agent.execute(task2)
+        self.task_history.append(task2)
+
+        # 步骤3：异常监控
+        monitor_agent = self.get_agent_by_type("alert_monitor")
+        task3 = Task(
+            task_id="T3",
+            task_type="alert_monitor",
+            content=task1.result
+        )
+        task3 = monitor_agent.execute(task3)
+        self.task_history.append(task3)
+
+        # 步骤4：生成报告
+        report_agent = self.get_agent_by_type("report_generate")
+        task4 = Task(
+            task_id="T4",
+            task_type="report_generate",
+            content=task1.result
+        )
+        task4.result = task2.result
+        task4 = report_agent.execute(task4)
+        self.task_history.append(task4)
+
+        # 输出最终结果
+        print("\n" + "="*60)
+        print("📢 自动化运营流程执行完成")
+        print("="*60 + "\n")
+        print(task4.result)
+        print("\n" + task3.result)
+
+# ====================== 4. 系统启动入口 ======================
+if __name__ == "__main__":
+    # 1. 创建调度器
+    coordinator = MultiAgentCoordinator()
+
+    # 2. 注册所有运营Agent
+    coordinator.register_agent(DataCollectAgent(
+        agent_id="A1",
+        agent_name="运营数据采集器",
+        agent_type="data_collect"
+    ))
+    coordinator.register_agent(DataAnalyzeAgent(
+        agent_id="A2",
+        agent_name="运营指标分析器",
+        agent_type="data_analyze"
+    ))
+    coordinator.register_agent(ReportGenerateAgent(
+        agent_id="A3",
+        agent_name="自动报告生成器",
+        agent_type="report_generate"
+    ))
+    coordinator.register_agent(AlertMonitorAgent(
+        agent_id="A4",
+        agent_name="运营风险监控器",
+        agent_type="alert_monitor"
+    ))
+
+    # 3. 添加初始任务
+    coordinator.add_task(Task(
+        task_id="T1",
+        task_type="data_collect",
+        content="执行今日全平台运营数据自动采集"
+    ))
+
+    # 4. 启动自动化协同流程
+    coordinator.run_auto_workflow()
